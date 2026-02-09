@@ -168,7 +168,8 @@ class OrderCreate(BaseModel):
     client_id: str
     dumpster_id: str
     order_type: OrderType
-    delivery_address: str
+    delivery_address: Optional[str] = None  # Deprecated - mantido para compatibilidade
+    address_id: Optional[str] = None  # Novo campo - referência ao endereço do cliente
     rental_value: float
     payment_method: PaymentMethod
     scheduled_date: datetime
@@ -183,7 +184,8 @@ class Order(BaseModel):
     dumpster_identifier: str
     order_type: OrderType
     status: OrderStatus = OrderStatus.PENDING
-    delivery_address: str
+    delivery_address: Optional[str] = None
+    address_id: Optional[str] = None
     rental_value: float
     payment_method: PaymentMethod
     scheduled_date: datetime
