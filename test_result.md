@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Migração completa do backend de MongoDB para MySQL/MariaDB mantendo todas as funcionalidades existentes"
+user_problem_statement: "Sistema de gerenciamento de caçambas com múltiplos endereços e telefones por cliente, integração com ViaCEP e seleção de endereço ao criar pedido"
 
 backend:
   - task: "Autenticação - Registro e Login"
