@@ -84,8 +84,8 @@ class Token(BaseModel):
 class ClientCreate(BaseModel):
     name: str
     email: Optional[EmailStr] = None
-    phone: str
-    address: str
+    phone: str  # Deprecated - mantido para compatibilidade
+    address: str  # Deprecated - mantido para compatibilidade
     document: str
     document_type: Literal["cpf", "cnpj"]
 
@@ -99,6 +99,53 @@ class Client(BaseModel):
     document: str
     document_type: Literal["cpf", "cnpj"]
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ClientAddressCreate(BaseModel):
+    cep: str
+    street: str
+    number: str
+    complement: Optional[str] = None
+    neighborhood: str
+    city: str
+    state: str
+    is_default: bool = False
+
+class ClientAddress(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    client_id: str
+    cep: str
+    street: str
+    number: str
+    complement: Optional[str] = None
+    neighborhood: str
+    city: str
+    state: str
+    is_default: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ClientPhoneCreate(BaseModel):
+    phone: str
+    phone_type: Literal["mobile", "landline", "commercial"] = "mobile"
+    is_default: bool = False
+
+class ClientPhone(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    client_id: str
+    phone: str
+    phone_type: Literal["mobile", "landline", "commercial"]
+    is_default: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ViaCepResponse(BaseModel):
+    cep: str
+    logradouro: str
+    complemento: str
+    bairro: str
+    localidade: str
+    uf: str
+    erro: Optional[bool] = None
 
 class DumpsterCreate(BaseModel):
     identifier: str
