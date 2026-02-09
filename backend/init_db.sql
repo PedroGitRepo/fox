@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS orders (
     dumpster_identifier VARCHAR(100) NOT NULL,
     order_type ENUM('placement', 'removal', 'exchange') NOT NULL,
     status ENUM('pending', 'in_progress', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
-    delivery_address TEXT NOT NULL,
+    delivery_address TEXT,
+    address_id VARCHAR(36),
     rental_value DECIMAL(10, 2) NOT NULL,
     payment_method ENUM('cash', 'credit_card', 'debit_card', 'bank_transfer', 'pix') NOT NULL,
     scheduled_date DATETIME NOT NULL,
@@ -56,10 +57,12 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_client_id (client_id),
     INDEX idx_dumpster_id (dumpster_id),
+    INDEX idx_address_id (address_id),
     INDEX idx_status (status),
     INDEX idx_created_at (created_at),
     FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
-    FOREIGN KEY (dumpster_id) REFERENCES dumpsters(id) ON DELETE CASCADE
+    FOREIGN KEY (dumpster_id) REFERENCES dumpsters(id) ON DELETE CASCADE,
+    FOREIGN KEY (address_id) REFERENCES client_addresses(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabela de contas a pagar
