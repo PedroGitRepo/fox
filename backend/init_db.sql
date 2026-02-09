@@ -38,7 +38,39 @@ CREATE TABLE IF NOT EXISTS dumpsters (
     INDEX idx_identifier (identifier)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Tabela de pedidos
+-- Tabela de endereços de clientes (múltiplos endereços por cliente) - DEVE VIR ANTES DE ORDERS
+CREATE TABLE IF NOT EXISTS client_addresses (
+    id VARCHAR(36) PRIMARY KEY,
+    client_id VARCHAR(36) NOT NULL,
+    cep VARCHAR(10) NOT NULL,
+    street VARCHAR(255) NOT NULL,
+    number VARCHAR(50) NOT NULL,
+    complement VARCHAR(255),
+    neighborhood VARCHAR(255) NOT NULL,
+    city VARCHAR(255) NOT NULL,
+    state VARCHAR(2) NOT NULL,
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_client_id (client_id),
+    INDEX idx_cep (cep),
+    INDEX idx_is_default (is_default),
+    FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tabela de telefones de clientes (múltiplos telefones por cliente)
+CREATE TABLE IF NOT EXISTS client_phones (
+    id VARCHAR(36) PRIMARY KEY,
+    client_id VARCHAR(36) NOT NULL,
+    phone VARCHAR(50) NOT NULL,
+    phone_type ENUM('mobile', 'landline', 'commercial') NOT NULL DEFAULT 'mobile',
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_client_id (client_id),
+    INDEX idx_is_default (is_default),
+    FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tabela de pedidos - AGORA PODE REFERENCIAR client_addresses
 CREATE TABLE IF NOT EXISTS orders (
     id VARCHAR(36) PRIMARY KEY,
     client_id VARCHAR(36) NOT NULL,
