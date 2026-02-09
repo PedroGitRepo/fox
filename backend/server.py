@@ -708,14 +708,33 @@ async def create_order(order: OrderCreate, current_user: User = Depends(get_curr
             if dumpster["status"] != DumpsterStatus.AVAILABLE and order.order_type == OrderType.PLACEMENT:
                 raise HTTPException(status_code=400, detail="Dumpster not available")
             
+            # Determinar o endereço de entrega
+            delivery_address_text = order.delivery_address
+            address_id = order.address_id
+            
+            # Se address_id foi fornecido, buscar o endereço completo
+            if address_id:
+                await cursor.execute("SELECT * FROM client_addresses WHERE id = %s AND client_id = %s", (address_id, order.client_id))
+                address = await cursor.fetchone()
+                if not address:
+                    raise HTTPException(status_code=404, detail="Address not found for this client")
+                
+                # Montar endereço completo
+                delivery_address_text = f"{address['street']}, {address['number']}"
+                if address['complement']:
+                    delivery_address_text += f" - {address['complement']}"
+                delivery_address_text += f" - {address['neighborhood']}, {address['city']}/{address['state']} - CEP: {address['cep']}"
+            elif not delivery_address_text:
+                raise HTTPException(status_code=400, detail="Either address_id or delivery_address must be provided")
+            
             # Create order
             await cursor.execute(
                 """INSERT INTO orders (id, client_id, client_name, dumpster_id, dumpster_identifier,
-                   order_type, status, delivery_address, rental_value, payment_method, 
+                   order_type, status, delivery_address, address_id, rental_value, payment_method, 
                    scheduled_date, completed_date, notes, created_at)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (order_id, order.client_id, client["name"], order.dumpster_id, dumpster["identifier"],
-                 order.order_type, OrderStatus.PENDING, order.delivery_address, order.rental_value,
+                 order.order_type, OrderStatus.PENDING, delivery_address_text, address_id, order.rental_value,
                  order.payment_method, order.scheduled_date, None, order.notes, datetime.now(timezone.utc))
             )
             
@@ -723,7 +742,7 @@ async def create_order(order: OrderCreate, current_user: User = Depends(get_curr
             if order.order_type == OrderType.PLACEMENT:
                 await cursor.execute(
                     "UPDATE dumpsters SET status = %s, current_location = %s WHERE id = %s",
-                    (DumpsterStatus.RENTED, order.delivery_address, order.dumpster_id)
+                    (DumpsterStatus.RENTED, delivery_address_text, order.dumpster_id)
                 )
             
             # Create accounts receivable
