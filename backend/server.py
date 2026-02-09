@@ -410,6 +410,195 @@ async def delete_client(client_id: str, current_user: User = Depends(get_current
                 raise HTTPException(status_code=404, detail="Client not found")
             return {"message": "Client deleted successfully"}
 
+# Client Addresses routes
+@api_router.post("/clients/{client_id}/addresses", response_model=ClientAddress)
+async def create_client_address(client_id: str, address: ClientAddressCreate, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    address_id = str(uuid.uuid4())
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            # Verificar se cliente existe
+            await cursor.execute("SELECT id FROM clients WHERE id = %s", (client_id,))
+            if not await cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Client not found")
+            
+            # Se for endereço padrão, desmarcar outros
+            if address.is_default:
+                await cursor.execute(
+                    "UPDATE client_addresses SET is_default = FALSE WHERE client_id = %s",
+                    (client_id,)
+                )
+            
+            await cursor.execute(
+                """INSERT INTO client_addresses (id, client_id, cep, street, number, complement,
+                   neighborhood, city, state, is_default, created_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (address_id, client_id, address.cep, address.street, address.number,
+                 address.complement, address.neighborhood, address.city, address.state,
+                 address.is_default, datetime.now(timezone.utc))
+            )
+            
+            await cursor.execute("SELECT * FROM client_addresses WHERE id = %s", (address_id,))
+            result = await cursor.fetchone()
+            return ClientAddress(**result)
+
+@api_router.get("/clients/{client_id}/addresses", response_model=List[ClientAddress])
+async def get_client_addresses(client_id: str, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            await cursor.execute(
+                "SELECT * FROM client_addresses WHERE client_id = %s ORDER BY is_default DESC, created_at DESC",
+                (client_id,)
+            )
+            addresses = await cursor.fetchall()
+            return [ClientAddress(**a) for a in addresses]
+
+@api_router.put("/clients/{client_id}/addresses/{address_id}", response_model=ClientAddress)
+async def update_client_address(client_id: str, address_id: str, address_data: ClientAddressCreate, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            # Se for endereço padrão, desmarcar outros
+            if address_data.is_default:
+                await cursor.execute(
+                    "UPDATE client_addresses SET is_default = FALSE WHERE client_id = %s AND id != %s",
+                    (client_id, address_id)
+                )
+            
+            await cursor.execute(
+                """UPDATE client_addresses SET cep = %s, street = %s, number = %s,
+                   complement = %s, neighborhood = %s, city = %s, state = %s, is_default = %s
+                   WHERE id = %s AND client_id = %s""",
+                (address_data.cep, address_data.street, address_data.number, address_data.complement,
+                 address_data.neighborhood, address_data.city, address_data.state,
+                 address_data.is_default, address_id, client_id)
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Address not found")
+            
+            await cursor.execute("SELECT * FROM client_addresses WHERE id = %s", (address_id,))
+            result = await cursor.fetchone()
+            return ClientAddress(**result)
+
+@api_router.delete("/clients/{client_id}/addresses/{address_id}")
+async def delete_client_address(client_id: str, address_id: str, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            await cursor.execute("DELETE FROM client_addresses WHERE id = %s AND client_id = %s", (address_id, client_id))
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Address not found")
+            return {"message": "Address deleted successfully"}
+
+# Client Phones routes
+@api_router.post("/clients/{client_id}/phones", response_model=ClientPhone)
+async def create_client_phone(client_id: str, phone: ClientPhoneCreate, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    phone_id = str(uuid.uuid4())
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            # Verificar se cliente existe
+            await cursor.execute("SELECT id FROM clients WHERE id = %s", (client_id,))
+            if not await cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Client not found")
+            
+            # Se for telefone padrão, desmarcar outros
+            if phone.is_default:
+                await cursor.execute(
+                    "UPDATE client_phones SET is_default = FALSE WHERE client_id = %s",
+                    (client_id,)
+                )
+            
+            await cursor.execute(
+                """INSERT INTO client_phones (id, client_id, phone, phone_type, is_default, created_at)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (phone_id, client_id, phone.phone, phone.phone_type, phone.is_default, datetime.now(timezone.utc))
+            )
+            
+            await cursor.execute("SELECT * FROM client_phones WHERE id = %s", (phone_id,))
+            result = await cursor.fetchone()
+            return ClientPhone(**result)
+
+@api_router.get("/clients/{client_id}/phones", response_model=List[ClientPhone])
+async def get_client_phones(client_id: str, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            await cursor.execute(
+                "SELECT * FROM client_phones WHERE client_id = %s ORDER BY is_default DESC, created_at DESC",
+                (client_id,)
+            )
+            phones = await cursor.fetchall()
+            return [ClientPhone(**p) for p in phones]
+
+@api_router.put("/clients/{client_id}/phones/{phone_id}", response_model=ClientPhone)
+async def update_client_phone(client_id: str, phone_id: str, phone_data: ClientPhoneCreate, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            # Se for telefone padrão, desmarcar outros
+            if phone_data.is_default:
+                await cursor.execute(
+                    "UPDATE client_phones SET is_default = FALSE WHERE client_id = %s AND id != %s",
+                    (client_id, phone_id)
+                )
+            
+            await cursor.execute(
+                """UPDATE client_phones SET phone = %s, phone_type = %s, is_default = %s
+                   WHERE id = %s AND client_id = %s""",
+                (phone_data.phone, phone_data.phone_type, phone_data.is_default, phone_id, client_id)
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Phone not found")
+            
+            await cursor.execute("SELECT * FROM client_phones WHERE id = %s", (phone_id,))
+            result = await cursor.fetchone()
+            return ClientPhone(**result)
+
+@api_router.delete("/clients/{client_id}/phones/{phone_id}")
+async def delete_client_phone(client_id: str, phone_id: str, current_user: User = Depends(get_current_user)):
+    pool = await get_db()
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cursor:
+            await cursor.execute("DELETE FROM client_phones WHERE id = %s AND client_id = %s", (phone_id, client_id))
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Phone not found")
+            return {"message": "Phone deleted successfully"}
+
+# ViaCEP integration
+@api_router.get("/viacep/{cep}")
+async def get_address_by_cep(cep: str, current_user: User = Depends(get_current_user)):
+    """Busca endereço pelo CEP usando a API ViaCEP"""
+    # Remove caracteres não numéricos
+    cep_clean = ''.join(filter(str.isdigit, cep))
+    
+    if len(cep_clean) != 8:
+        raise HTTPException(status_code=400, detail="CEP inválido")
+    
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(f"https://viacep.com.br/ws/{cep_clean}/json/", timeout=10.0)
+            if response.status_code != 200:
+                raise HTTPException(status_code=404, detail="CEP não encontrado")
+            
+            data = response.json()
+            if data.get('erro'):
+                raise HTTPException(status_code=404, detail="CEP não encontrado")
+            
+            return {
+                "cep": data.get('cep', ''),
+                "street": data.get('logradouro', ''),
+                "complement": data.get('complemento', ''),
+                "neighborhood": data.get('bairro', ''),
+                "city": data.get('localidade', ''),
+                "state": data.get('uf', '')
+            }
+        except httpx.TimeoutException:
+            raise HTTPException(status_code=504, detail="Timeout ao buscar CEP")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Erro ao buscar CEP: {str(e)}")
+
 # Dumpster routes
 @api_router.post("/dumpsters", response_model=Dumpster)
 async def create_dumpster(dumpster: DumpsterCreate, current_user: User = Depends(get_current_user)):
